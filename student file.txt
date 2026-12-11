@@ -1,0 +1,398 @@
+import json
+import os
+from datetime import datetime
+
+# دیکشنری اصلی برای نگهداری دانش‌آموزان
+# ساختار هر دانش‌آموز: {"grade": نمره, "level": سطح, "phone": تلفن, ...}
+students = {}
+
+# نام فایل ذخیره اطلاعات
+FILENAME = "students.json"
+
+
+# ====================== توابع کمکی ======================
+
+def clear_screen():
+    """صفحه را پاک می‌کند"""
+    os.system("cls" if os.name == "nt" else "clear")
+
+
+def get_grade():
+    """نمره را از کاربر می‌گیرد و اعتبارسنجی می‌کند"""
+    while True:
+        try:
+            grade = float(input("نمره (۰ تا ۲۰): "))
+            if 0 <= grade <= 20:
+                return grade
+            else:
+                print("❌ نمره باید بین ۰ تا ۲۰ باشد!")
+        except ValueError:
+            print("❌ لطفاً یک عدد وارد کنید!")
+
+
+def get_level():
+    """سطح زبانی را از کاربر می‌گیرد"""
+    print("سطح زبانی را انتخاب کنید:")
+    print("1. Beginner")
+    print("2. Intermediate")
+    print("3. Advanced")
+    
+    choice = input("انتخاب شما (1-3): ").strip()
+    
+    if choice == "1":
+        return "Beginner"
+    elif choice == "3":
+        return "Advanced"
+    else:
+        return "Intermediate"   # پیش‌فرض
+
+
+def get_yes_no(message):
+    """سوال بله/خیر می‌پرسد"""
+    answer = input(message + " (y/n): ").strip().lower()
+    return answer in ["y", "yes", "بله", "ب"]
+
+
+# ====================== توابع اصلی ======================
+
+def add_student():
+    """دانش‌آموز جدید اضافه می‌کند"""
+    print("\n─── افزودن دانش‌آموز جدید ───")
+    
+    name = input("نام کامل دانش‌آموز: ").strip()
+    
+    if not name:
+        print("❌ نام نمی‌تواند خالی باشد!")
+        return
+    
+    if name in students:
+        print("❌ این دانش‌آموز از قبل وجود دارد!")
+        return
+    
+    grade = get_grade()
+    level = get_level()
+    phone = input("شماره تماس (اختیاری - Enter بزنید): ").strip()
+    fee_paid = get_yes_no("شهریه پرداخت شده؟")
+    
+    # درصد حضور
+    while True:
+        try:
+            attendance = float(input("درصد حضور (۰ تا ۱۰۰) [پیش‌فرض ۱۰۰]: ") or "100")
+            if 0 <= attendance <= 100:
+                break
+            print("❌ باید بین ۰ تا ۱۰۰ باشد!")
+        except ValueError:
+            print("❌ عدد وارد کنید!")
+    
+    notes = input("یادداشت معلم (اختیاری): ").strip()
+    
+    # ذخیره اطلاعات دانش‌آموز
+    students[name] = {
+        "grade": grade,
+        "level": level,
+        "phone": phone,
+        "fee_paid": fee_paid,
+        "attendance": attendance,
+        "notes": notes,
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M")
+    }
+    
+    print(f"\n✅ دانش‌آموز «{name}» با موفقیت اضافه شد.")
+
+
+def show_students():
+    """لیست تمام دانش‌آموزان را نمایش می‌دهد"""
+    if len(students) == 0:
+        print("\n📭 هیچ دانش‌آموزی ثبت نشده است.")
+        return
+    
+    print("\n" + "─" * 85)
+    print(f"{'نام':<22} {'نمره':<8} {'سطح':<14} {'حضور':<8} {'شهریه':<12} {'تلفن'}")
+    print("─" * 85)
+    
+    # مرتب‌سازی بر اساس نام
+    for name in sorted(students.keys()):
+        s = students[name]
+        fee = "✅ پرداخت" if s["fee_paid"] else "❌ نشده"
+        print(f"{name:<22} {s['grade']:<8.1f} {s['level']:<14} {s['attendance']:<7.0f}% {fee:<12} {s['phone']}")
+    
+    print("─" * 85)
+    print(f"تعداد کل دانش‌آموزان: {len(students)}")
+
+
+def search_student():
+    """جستجوی دانش‌آموز (حتی با بخشی از اسم)"""
+    if len(students) == 0:
+        print("\n📭 لیست خالی است.")
+        return
+    
+    query = input("\nنام یا بخشی از نام را وارد کنید: ").strip().lower()
+    
+    if not query:
+        return
+    
+    found = False
+    print("\nنتایج جستجو:")
+    print("─" * 50)
+    
+    for name, s in students.items():
+        if query in name.lower():
+            found = True
+            fee = "پرداخت شده" if s["fee_paid"] else "پرداخت نشده"
+            print(f"نام        : {name}")
+            print(f"نمره       : {s['grade']}")
+            print(f"سطح        : {s['level']}")
+            print(f"حضور       : {s['attendance']}%")
+            print(f"شهریه      : {fee}")
+            print(f"تلفن       : {s['phone'] or '—'}")
+            print(f"یادداشت    : {s['notes'] or '—'}")
+            print("─" * 50)
+    
+    if not found:
+        print("❌ دانش‌آموزی پیدا نشد.")
+
+
+def update_student():
+    """ویرایش اطلاعات یک دانش‌آموز"""
+    name = input("\nنام دانش‌آموز برای ویرایش: ").strip()
+    
+    if name not in students:
+        print("❌ دانش‌آموز پیدا نشد!")
+        return
+    
+    s = students[name]
+    print(f"\nدر حال ویرایش اطلاعات «{name}»")
+    print("(اگر نمی‌خواهید تغییری دهید، فقط Enter بزنید)\n")
+    
+    # ویرایش نمره
+    new_grade = input(f"نمره جدید (فعلی: {s['grade']}): ").strip()
+    if new_grade:
+        try:
+            g = float(new_grade)
+            if 0 <= g <= 20:
+                s["grade"] = g
+            else:
+                print("نمره نامعتبر بود (باید ۰ تا ۲۰ باشد).")
+        except ValueError:
+            print("نمره باید عدد باشد.")
+    
+    # ویرایش سطح
+    print(f"سطح فعلی: {s['level']}")
+    change_level = input("سطح را تغییر می‌دهید؟ (y/n): ").strip().lower()
+    if change_level in ["y", "yes", "بله"]:
+        s["level"] = get_level()
+    
+    # ویرایش تلفن
+    new_phone = input(f"تلفن جدید (فعلی: {s['phone']}): ").strip()
+    if new_phone:
+        s["phone"] = new_phone
+    
+    # ویرایش وضعیت شهریه
+    current_fee = "پرداخت شده" if s["fee_paid"] else "پرداخت نشده"
+    print(f"وضعیت فعلی شهریه: {current_fee}")
+    if get_yes_no("وضعیت شهریه را تغییر می‌دهید؟"):
+        s["fee_paid"] = not s["fee_paid"]
+    
+    # ویرایش حضور
+    new_att = input(f"درصد حضور جدید (فعلی: {s['attendance']}): ").strip()
+    if new_att:
+        try:
+            a = float(new_att)
+            if 0 <= a <= 100:
+                s["attendance"] = a
+        except ValueError:
+            print("عدد نامعتبر بود.")
+    
+    # ویرایش یادداشت
+    new_notes = input(f"یادداشت جدید (فعلی: {s['notes']}): ").strip()
+    if new_notes:
+        s["notes"] = new_notes
+    
+    print("\n✅ اطلاعات با موفقیت به‌روزرسانی شد.")
+
+
+def delete_student():
+    """حذف دانش‌آموز با تأیید"""
+    name = input("\nنام دانش‌آموز برای حذف: ").strip()
+    
+    if name not in students:
+        print("❌ دانش‌آموز پیدا نشد!")
+        return
+    
+    confirm = input(f"آیا مطمئن هستید که می‌خواهید «{name}» را حذف کنید؟ (y/n): ").strip().lower()
+    
+    if confirm in ["y", "yes", "بله"]:
+        del students[name]
+        print("🗑️ دانش‌آموز حذف شد.")
+    else:
+        print("عملیات لغو شد.")
+
+
+def show_statistics():
+    """آمار کلی کلاس را نشان می‌دهد"""
+    if len(students) == 0:
+        print("\n📭 هیچ داده‌ای برای آمار وجود ندارد.")
+        return
+    
+    grades = [s["grade"] for s in students.values()]
+    average = sum(grades) / len(grades)
+    
+    # پیدا کردن بالاترین و پایین‌ترین نمره
+    top_name = max(students, key=lambda n: students[n]["grade"])
+    low_name = min(students, key=lambda n: students[n]["grade"])
+    
+    passed = sum(1 for g in grades if g >= 10)
+    failed = len(grades) - passed
+    unpaid = sum(1 for s in students.values() if not s["fee_paid"])
+    
+    # شمارش سطوح
+    levels = {"Beginner": 0, "Intermediate": 0, "Advanced": 0}
+    for s in students.values():
+        levels[s["level"]] += 1
+    
+    print("\n" + "═" * 45)
+    print("           📊 آمار کلی کلاس")
+    print("═" * 45)
+    print(f"تعداد دانش‌آموزان      : {len(students)}")
+    print(f"میانگین نمرات         : {average:.2f}")
+    print(f"بالاترین نمره         : {students[top_name]['grade']:.1f}  ({top_name})")
+    print(f"پایین‌ترین نمره       : {students[low_name]['grade']:.1f}  ({low_name})")
+    print(f"تعداد قبول‌شده (≥۱۰)  : {passed}")
+    print(f"تعداد مردود           : {failed}")
+    print(f"شهریه پرداخت‌نشده     : {unpaid}")
+    print("─" * 45)
+    print("توزیع سطح زبانی:")
+    print(f"  Beginner      : {levels['Beginner']}")
+    print(f"  Intermediate  : {levels['Intermediate']}")
+    print(f"  Advanced      : {levels['Advanced']}")
+    print("═" * 45)
+
+
+def show_at_risk():
+    """دانش‌آموزانی که نمره زیر ۱۲ دارند را نشان می‌دهد"""
+    risk_list = []
+    
+    for name, s in students.items():
+        if s["grade"] < 12:
+            risk_list.append((name, s["grade"], s["level"], s["attendance"]))
+    
+    if len(risk_list) == 0:
+        print("\n🎉 هیچ دانش‌آموزی در خطر نیست!")
+        return
+    
+    # مرتب‌سازی بر اساس نمره (از کم به زیاد)
+    risk_list.sort(key=lambda x: x[1])
+    
+    print(f"\n⚠️  {len(risk_list)} دانش‌آموز نیاز به توجه ویژه دارند:\n")
+    print(f"{'نام':<22} {'نمره':<8} {'سطح':<14} {'حضور'}")
+    print("─" * 55)
+    
+    for name, grade, level, att in risk_list:
+        print(f"{name:<22} {grade:<8.1f} {level:<14} {att:.0f}%")
+
+
+def show_top_students():
+    """برترین دانش‌آموزان را نشان می‌دهد"""
+    if len(students) == 0:
+        print("\n📭 لیست خالی است.")
+        return
+    
+    try:
+        n = int(input("چند نفر اول را می‌خواهید ببینید؟ (پیش‌فرض ۵): ") or "5")
+    except ValueError:
+        n = 5
+    
+    # مرتب‌سازی بر اساس نمره از بالا به پایین
+    sorted_names = sorted(students.keys(), key=lambda name: students[name]["grade"], reverse=True)
+    
+    print(f"\n🏆 برترین‌های کلاس (Top {n}):\n")
+    
+    for i, name in enumerate(sorted_names[:n], 1):
+        grade = students[name]["grade"]
+        print(f"  {i}. {name:<22} → {grade:.1f}")
+
+
+def save_data():
+    """ذخیره اطلاعات در فایل JSON"""
+    try:
+        with open(FILENAME, "w", encoding="utf-8") as file:
+            json.dump(students, file, ensure_ascii=False, indent=4)
+        print("💾 داده‌ها با موفقیت ذخیره شدند.")
+    except Exception as e:
+        print(f"❌ خطا در ذخیره فایل: {e}")
+
+
+def load_data():
+    """بارگذاری اطلاعات از فایل JSON"""
+    global students
+    
+    if not os.path.exists(FILENAME):
+        print("📁 فایل ذخیره‌ای پیدا نشد. لیست خالی شروع می‌شود.")
+        return
+    
+    try:
+        with open(FILENAME, "r", encoding="utf-8") as file:
+            students = json.load(file)
+        print(f"✅ {len(students)} دانش‌آموز با موفقیت بارگذاری شد.")
+    except Exception as e:
+        print(f"⚠️ خطا در بارگذاری فایل: {e}")
+        students = {}
+
+
+# ====================== منوی اصلی ======================
+
+def main():
+    load_data()   # بارگذاری خودکار در شروع برنامه
+    
+    while True:
+        clear_screen()
+        
+        print("╔════════════════════════════════════════════╗")
+        print("║     🎓 سیستم مدیریت دانش‌آموزان            ║")
+        print("║         (پروژه پایتون مقدماتی)             ║")
+        print("╠════════════════════════════════════════════╣")
+        print("║  1. افزودن دانش‌آموز جدید                  ║")
+        print("║  2. نمایش لیست دانش‌آموزان                 ║")
+        print("║  3. جستجوی دانش‌آموز                       ║")
+        print("║  4. ویرایش اطلاعات دانش‌آموز               ║")
+        print("║  5. حذف دانش‌آموز                          ║")
+        print("║  6. آمار کلی کلاس                          ║")
+        print("║  7. دانش‌آموزان در خطر (نمره پایین)        ║")
+        print("║  8. برترین دانش‌آموزان                     ║")
+        print("║  9. ذخیره اطلاعات                          ║")
+        print("║ 10. خروج                                   ║")
+        print("╚════════════════════════════════════════════╝")
+        
+        choice = input("\nگزینه مورد نظر را وارد کنید: ").strip()
+        
+        if choice == "1":
+            add_student()
+        elif choice == "2":
+            show_students()
+        elif choice == "3":
+            search_student()
+        elif choice == "4":
+            update_student()
+        elif choice == "5":
+            delete_student()
+        elif choice == "6":
+            show_statistics()
+        elif choice == "7":
+            show_at_risk()
+        elif choice == "8":
+            show_top_students()
+        elif choice == "9":
+            save_data()
+        elif choice == "10":
+            save_data()
+            print("\nخداحافظ! موفق باشی 👋")
+            break
+        else:
+            print("❌ گزینه نامعتبر است!")
+        
+        input("\n⏎ کلید Enter را بزنید تا ادامه دهید...")
+
+
+# اجرای برنامه
+if __name__ == "__main__":
+    main()
